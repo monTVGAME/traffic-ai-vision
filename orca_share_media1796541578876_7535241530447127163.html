@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Traffic AI Vision</title>
+<style>
+:root{--bg:#f4f5f7;--fg:#14171c;--card:#fff;--mut:#667085;--ac:#0a7cff;--bd:#d9dde3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1216;--fg:#e8ebf0;--card:#181c22;--mut:#98a2b3;--bd:#2a313b;--ac:#4da3ff}}
+:root[data-theme=dark]{--bg:#0f1216;--fg:#e8ebf0;--card:#181c22;--mut:#98a2b3;--bd:#2a313b;--ac:#4da3ff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,-apple-system,"Noto Sans Thai",sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:10px}
+h1{font-size:19px;margin:6px 0}h1 small{font-size:12px;color:var(--mut);font-weight:400;margin-left:6px}
+h2{font-size:15px;margin:16px 0 6px}
+.stage{position:relative;background:#000;border-radius:10px;overflow:hidden}
+canvas#view{width:100%;height:auto;display:block}
+.edit canvas#view{touch-action:none;outline:3px solid var(--ac)}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+button{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:inherit;cursor:pointer}
+button:active{background:var(--ac);color:#fff}
+.kpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:6px}
+.kpi div{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:6px 8px}
+.kpi b{display:block;font-size:17px}.kpi span{font-size:11px;color:var(--mut)}
+canvas.ch{width:100%;height:110px;background:var(--card);border:1px solid var(--bd);border-radius:8px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{border-bottom:1px solid var(--bd);padding:4px 6px;text-align:left;white-space:nowrap}
+td img{height:40px;border-radius:3px;display:block;margin-bottom:2px}.bad{color:#e5362b;font-weight:700}.ok{color:#12a150}
+details{background:var(--card);border:1px solid var(--bd);border-radius:8px;margin:6px 0;padding:6px 10px}
+summary{cursor:pointer;font-weight:600}
+label{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0}
+label span{min-width:38px;text-align:right;color:var(--mut)}label input[type=range]{flex:1}
+label.tg{display:inline-flex;width:48%}
+textarea{width:100%;height:90px;margin-top:6px;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:8px}
+#gal img{width:48%;border-radius:6px;margin:2px}
+.note{font-size:12px;color:var(--mut);line-height:1.5}
+</style></head><body><div class="wrap">
+<h1>🚦 Traffic AI Vision<small id="st">พร้อม</small></h1>
+<div class="stage" id="stage"><canvas id="view" width="720" height="405"></canvas><video id="vd" playsinline muted hidden></video></div>
+<div class="btns">
+<button id="bCam">📷 เปิดกล้อง</button><button id="bSw">🔄 สลับกล้อง</button><button id="bRec">🎥 ถ่ายวิดีโอ</button><button id="bFile">🎞 ไฟล์วิดีโอ</button><button id="bDemo">🧪 เดโม</button><button id="bStop">⏹ ปิด</button><button id="bPause">⏯ พัก</button><button id="bSnap">📸 ถ่ายภาพ</button><button id="bBg">♻ รีเซ็ตพื้นหลัง</button><button id="bEdit">📏 ปรับเส้น</button><button id="bFs">⛶</button><button id="bTh">🌓</button>
+<input type="file" id="fi" accept="video/*" hidden><input type="file" id="fr" accept="video/*" capture="environment" hidden></div>
+<div class="kpi" id="kpi"></div>
+<h2>กราฟ</h2>
+<canvas class="ch" id="hist" width="600" height="110"></canvas>
+<canvas class="ch" id="tl" width="600" height="110" style="margin-top:6px"></canvas>
+<h2>บันทึกรถที่ตรวจพบ</h2>
+<div class="btns"><button id="bCsv">CSV</button><button id="bJson">JSON</button><button id="bClr">ล้างบันทึก</button></div>
+<div class="tw"><table id="tb"></table></div>
+<textarea id="out" hidden readonly></textarea>
+<div id="gal"></div>
+<h2>ตั้งค่า</h2><div id="set"></div><div class="btns"><button id="bRst">รีเซ็ตการตั้งค่า</button></div>
+<details><summary id="fsum"></summary><ol id="fl" class="note"></ol></details>
+<p class="note">วิธีใช้: ตั้งกล้องนิ่งๆ ให้เห็นหัวรถหรือท้ายรถ (ตามแนวถนน) จากที่สูง โหมดอัตโนมัติจะประมาณความเร็วจากความกว้างรถ (คลาดเคลื่อนได้ราว 15-25%) ปรับ "ตัวคูณปรับเทียบ" ได้ถ้าอยากให้ใกล้จริงขึ้น ถ้าอยากแม่นกว่า ให้ปิด "โหมดประมาณอัตโนมัติ" แล้ว → ลากเส้น A/B (กด 📏) ให้ตรงกับจุดบนถนนที่รู้ระยะจริง → ใส่ระยะเป็นเมตรในตั้งค่า "ระยะจริง A-B" ความแม่นยำขึ้นกับการปรับเทียบนี้ ระบบใช้อัลกอริทึม computer vision แบบคลาสสิก (background subtraction + blob tracking) ไม่ใช่โมเดลดีปเลิร์นนิง การจำแนกชนิดรถใช้ขนาดตัวรถ จึงเป็นการประมาณ ระบบครอปรูปรถเต็มคันและป้ายทะเบียนให้ (ไม่ได้ OCR อ่านตัวอักษร และต้องใช้ภาพความละเอียดสูง) ใช้เพื่อศึกษา/สำรวจเท่านั้น ไม่ใช่เครื่องมือบังคับใช้กฎหมาย</p>
+</div>
+<script>
+const $=i=>document.getElementById(i);
+const CFG=[
+['ตรวจจับ','thr','ความไวต่างพื้นหลัง',6,80,1,28],['ตรวจจับ','learn','เรียนรู้พื้นหลัง %',0,10,.1,1.5],['ตรวจจับ','shadow','ตัดเงา',0,40,1,10],['ตรวจจับ','dil','เชื่อมบล็อบ px',0,6,1,2],['ตรวจจับ','minA','พื้นที่ต่ำสุด ‰',1,100,1,2],['ตรวจจับ','maxA','พื้นที่สูงสุด ‰',50,900,10,400],['ตรวจจับ','pw','ความละเอียดประมวลผล',160,480,40,320],['ตรวจจับ','fps','จำกัด FPS',5,60,1,30],['ตรวจจับ','warm','วอร์มอัป (เฟรม)',0,60,1,15],['ตรวจจับ','blur','เบลอ',0,4,1,1],['ตรวจจับ','gain','เกนกลางคืน',1,3,.1,1],
+['ติดตาม','mdist','ระยะจับคู่สูงสุด',10,120,1,45],['ติดตาม','lost','เฟรมหายก่อนลบ',1,30,1,8],['ติดตาม','minF','เฟรมขั้นต่ำก่อนวัด',1,15,1,3],['ติดตาม','trail','หางเส้นทาง',0,60,1,20],
+['ความเร็ว','dist','ระยะจริง A-B (เมตร)',1,200,1,10],['ความเร็ว','lineA','เส้น A %',5,95,1,40],['ความเร็ว','lineB','เส้น B %',5,95,1,65],['ความเร็ว','cal','ตัวคูณปรับเทียบ',.5,1.5,.01,1],['ความเร็ว','limit','ความเร็วจำกัด กม./ชม.',10,200,1,60],['ความเร็ว','tol','ค่าเผื่อ %',0,20,1,5],['ความเร็ว','maxsp','ตัดค่าผิดปกติ >',50,400,10,250],['ความเร็ว','ema','ความนุ่มความเร็วสด',.05,1,.05,.3],
+['พื้นที่ ROI','roiT','ขอบบน %',0,90,1,0],['พื้นที่ ROI','roiB','ขอบล่าง %',10,100,1,100],['พื้นที่ ROI','roiL','ขอบซ้าย %',0,90,1,0],['พื้นที่ ROI','roiR','ขอบขวา %',10,100,1,100],
+['เกณฑ์ประเภทรถ (ขนาด ‰ ของภาพ)','c1','มอเตอร์ไซค์ <',1,30,.5,4],['เกณฑ์ประเภทรถ (ขนาด ‰ ของภาพ)','c2','รถเก๋ง <',5,60,.5,14],['เกณฑ์ประเภทรถ (ขนาด ‰ ของภาพ)','c3','กระบะ/ตู้ <',10,90,.5,24],['เกณฑ์ประเภทรถ (ขนาด ‰ ของภาพ)','c4','บัส/บรรทุก <',20,150,.5,36],
+['แจ้งเตือน/ระบบ','vol','ระดับเสียงเตือน',0,1,.1,.5],['แจ้งเตือน/ระบบ','maxlog','จำนวนแถวบันทึกที่แสดง',10,200,10,50]];
+const TG=[['แสดงผล','boxes','กรอบรถ',1],['แสดงผล','ids','หมายเลข ID',1],['แสดงผล','trails','เส้นทาง',1],['แสดงผล','lines','เส้นวัด A/B',0],['แสดงผล','roi','กรอบ ROI',0],['แสดงผล','spd','ความเร็วสด',1],['แสดงผล','cls','ชนิดรถ',1],['แสดงผล','col','สีรถ',1],['แสดงผล','dir','ทิศทาง',1],['แสดงผล','hud','HUD',1],['แสดงผล','mask','มาสก์ตรวจจับ',0],['แสดงผล','grid','กริด',0],
+['ภาพ/หน่วย','mirror','กลับซ้าย-ขวา',0],['ภาพ/หน่วย','flip','กลับบน-ล่าง',0],['ภาพ/หน่วย','invdir','สลับทิศขึ้น/ลง',0],['ภาพ/หน่วย','imperial','หน่วย mph',0],
+['แจ้งเตือน/ระบบ','beep','เสียงบี๊บเมื่อเกินกำหนด',1],['แจ้งเตือน/ระบบ','speak','เสียงพูดไทย',0],['แจ้งเตือน/ระบบ','flash','แฟลชขอบจอ',1],['แจ้งเตือน/ระบบ','thumbs','เก็บภาพรถเต็มคัน+ป้าย',1],['แจ้งเตือน/ระบบ','onlyViol','เก็บรูปเฉพาะคันเกินกำหนด',0],['ความเร็ว','auto','โหมดประมาณอัตโนมัติ (ไม่ต้องใส่ระยะ)',1]];
+const CL=['มอเตอร์ไซค์','รถเก๋ง/SUV','กระบะ/รถตู้','บัส/บรรทุก 6 ล้อ','รถพ่วง/หัวลาก'];
+const F=`เปิดกล้องสด|สลับกล้องหน้า-หลัง|วิเคราะห์ไฟล์วิดีโอ|โหมดเดโมจำลองรถ|หยุดชั่วคราว/เล่นต่อ|ปิดกล้อง|ถ่ายภาพหน้าจอ|แกลเลอรีภาพถ่าย|กลับซ้าย-ขวา|กลับบน-ล่าง|เต็มจอ|ธีมสว่าง/มืด|พื้นหลังปรับตัวอัตโนมัติ|วอร์มอัปพื้นหลัง|รีเซ็ตพื้นหลัง|ปรับความไวตรวจจับ|อัตราเรียนรู้พื้นหลัง|ตัดเงารถ|เบลอลดสัญญาณรบกวน|เกนภาพกลางคืน|เชื่อมบล็อบ (morphology)|ติดป้ายบล็อบ (connected components)|กรองพื้นที่ต่ำสุด|กรองพื้นที่สูงสุด|ปรับความละเอียดประมวลผล|จำกัด FPS|ROI ขอบบน|ROI ขอบล่าง|ROI ขอบซ้าย|ROI ขอบขวา|ติดตามหลายคันพร้อมกัน|ID รถ|ทำนายตำแหน่งถัดไป|จับคู่แบบใกล้สุด|ปรับระยะจับคู่|เฟรมหายก่อนลบ|เฟรมขั้นต่ำก่อนวัด|หางเส้นทาง|เส้นวัด A/B|ลากเส้นด้วยนิ้ว/เมาส์|ปรับระยะจริงระหว่างเส้น|ตัวคูณปรับเทียบ|ประมาณเวลาข้ามเส้นระดับย่อยเฟรม|วัดได้ 2 ทิศทาง|ความเร็วสดแบบ EMA|ปรับความนุ่มความเร็วสด|ตัดค่าผิดปกติ|กำหนดความเร็วจำกัด|ค่าเผื่อความเร็ว|ตรวจรถเกินกำหนด|สลับ km/h-mph|กลับทิศขึ้น-ลง|จำแนกมอเตอร์ไซค์|จำแนกรถเก๋ง/SUV|จำแนกกระบะ/รถตู้|จำแนกบัส/บรรทุก 6 ล้อ|จำแนกรถพ่วง/หัวลาก|ปรับเกณฑ์มอเตอร์ไซค์|ปรับเกณฑ์รถเก๋ง|ปรับเกณฑ์กระบะ|ปรับเกณฑ์บัส|ตรวจสีรถ 12 สี|ภาพขนาดย่อรถแต่ละคัน|จำนวนรถทั้งหมด|ความเร็วเฉลี่ย|ความเร็วสูงสุด|ความเร็วต่ำสุด|ค่ามัธยฐาน|เปอร์เซ็นไทล์ที่ 85|ส่วนเบี่ยงเบนมาตรฐาน|จำนวนรถฝ่าฝืน|สัดส่วนฝ่าฝืน|ปริมาณรถต่อนาที|ระยะห่างเวลาเฉลี่ย (headway)|ความหนาแน่นในกรอบ|อัตราครอบครองพื้นที่|ระดับความคล่องตัว|นับขาลง|นับขาขึ้น|นับแยก 5 ประเภท|ฮิสโตแกรมความเร็ว|กราฟปริมาณรถ 5 นาที|ตารางบันทึกล่าสุด|ปรับจำนวนแถว|ส่งออก CSV|ส่งออก JSON|ล้างบันทึก|เสียงบี๊บเตือน|เสียงพูดภาษาไทย|แฟลชขอบจอแดง|ระดับเสียงเตือน|แสดง/ซ่อนกรอบ|แสดง/ซ่อน ID|แสดง/ซ่อนเส้นทาง|แสดง/ซ่อนเส้นวัด|แสดง/ซ่อน ROI|แสดง/ซ่อนความเร็วสด|แสดง/ซ่อนชนิดรถ|แสดง/ซ่อนสี|แสดง/ซ่อนทิศทาง|แสดง/ซ่อน HUD|แสดงมาสก์ตรวจจับ|แสดงกริด|นาฬิกา+FPS บน HUD|ปุ่มลัดคีย์บอร์ด (Space S R B M F C D)|จำการตั้งค่าอัตโนมัติ|รีเซ็ตการตั้งค่า|วิดีโอวนลูปอัตโนมัติ|ประมาณความเร็วอัตโนมัติไม่ต้องใส่ระยะ|สเกลตามความกว้างรถ|แยกขนาดรถด้วยค่ามัธยฐานรายแถบภาพ|ความเร็วสดแบบหน้าต่างเวลา 0.6 วิ|ค่ากลางความเร็วตลอดเส้นทาง|ภาพรถเต็มคันความละเอียดสูง|ครอปป้ายทะเบียนอัตโนมัติ|เก็บรูปเฉพาะคันเกินกำหนด|ถ่ายวิดีโอด้วยแอปกล้องมือถือ|แตะดูภาพขยาย|แจ้งสาเหตุที่เปิดกล้องไม่ได้`.split('|');
+const S={};CFG.forEach(c=>S[c[1]]=c[6]);TG.forEach(t=>S[t[1]]=!!t[3]);
+try{Object.assign(S,JSON.parse(localStorage.getItem('tav')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('tav',JSON.stringify(S))}catch(e){}};
+function build(){const g={};CFG.forEach(c=>(g[c[0]]=g[c[0]]||[]).push(`<label>${c[2]}<span id="o_${c[1]}">${S[c[1]]}</span><input type="range" id="c_${c[1]}" min="${c[3]}" max="${c[4]}" step="${c[5]}" value="${S[c[1]]}"></label>`));
+ TG.forEach(t=>(g[t[0]]=g[t[0]]||[]).push(`<label class="tg"><input type="checkbox" id="c_${t[1]}" ${S[t[1]]?'checked':''}>${t[2]}</label>`));
+ $('set').innerHTML=Object.entries(g).map(([k,a])=>`<details><summary>${k}</summary>${a.join('')}</details>`).join('')}
+build();
+$('set').oninput=e=>{const el=e.target,k=el.id.slice(2);S[k]=el.type=='checkbox'?el.checked:+el.value;const o=$('o_'+k);if(o)o.textContent=S[k];if(k=='pw')init();save()};
+function setS(k,val){S[k]=val;$('c_'+k).value=val;$('o_'+k).textContent=val;save()}
+$('fl').innerHTML=F.map(x=>'<li>'+x+'</li>').join('');$('fsum').textContent='ฟีเจอร์/ฟังก์ชันทั้งหมด '+F.length+' รายการ';
+
+const vd=$('vd'),vc=$('view'),vx=vc.getContext('2d'),pc=document.createElement('canvas'),px=pc.getContext('2d',{willReadFrequently:true}),mc=document.createElement('canvas'),mx=mc.getContext('2d');
+let src=0,stream,facing='environment',paused=0,edit=0,W=320,H=180,DW=720,DH=405,gray,bg,mask,dl,tmp,stk,tracks=[],nid=1,fr=0,lastT=0,lastF=0,fps=0,rec=[],blobs=[],occ=0,dv=[],lastSpawn=0,lastVT=-1,flash=0,ac=null,lastN=-1,dl_=0;
+const msg=t=>$('st').textContent=t,fmt=s=>S.imperial?(s*.621371).toFixed(0)+' mph':s.toFixed(0)+' km/h';
+function init(){const ar=src=='demo'?16/9:(vd.videoWidth/vd.videoHeight||16/9);W=S.pw;H=Math.round(W/ar);DW=720;DH=Math.round(DW/ar);vc.width=DW;vc.height=DH;pc.width=mc.width=W;pc.height=mc.height=H;const n=W*H;gray=new Float32Array(n);bg=null;mask=new Uint8Array(n);dl=new Uint8Array(n);tmp=new Uint8Array(n);stk=new Int32Array(n);tracks=[];dv=[];fr=0}
+function idle(){vc.width=720;vc.height=405;vx.fillStyle='#111';vx.fillRect(0,0,720,405);vx.fillStyle='#9aa4b2';vx.font='20px system-ui';vx.textAlign='center';vx.fillText('กด 📷 เปิดกล้อง หรือ 🧪 เดโม เพื่อเริ่ม',360,205);vx.textAlign='left'}
+idle();
+function stopAll(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}vd.pause();vd.removeAttribute('src');vd.srcObject=null;src=0;msg('หยุดแล้ว');idle()}
+async function startCam(){ac=ac||new (window.AudioContext||window.webkitAudioContext)();stopAll();
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280}},audio:false});vd.srcObject=stream;await vd.play();src='cam';init();msg('กล้องกำลังทำงาน')}
+ catch(e){msg('เปิดกล้องสดไม่ได้ ('+e.name+') '+(!window.isSecureContext?'เพราะหน้านี้ไม่ใช่ HTTPS (เปิดจากไฟล์ในเครื่อง) ใช้ปุ่ม 🎥 ถ่ายวิดีโอ แทนได้ หรืออัปโหลดไฟล์ขึ้นเว็บโฮสต์ HTTPS':window.top!==window?'เพราะหน้านี้ฝังอยู่ในหน้าอื่น ลองเปิดลิงก์ในแท็บเต็มของเบราว์เซอร์ หรือใช้ปุ่ม 🎥 ถ่ายวิดีโอ':'ตรวจสิทธิ์กล้องของเบราว์เซอร์ หรือใช้ปุ่ม 🎥 ถ่ายวิดีโอ'))}}
+$('bCam').onclick=startCam;$('bSw').onclick=()=>{facing=facing=='environment'?'user':'environment';startCam()};
+$('bFile').onclick=()=>$('fi').click();
+$('bRec').onclick=()=>$('fr').click();$('fr').onchange=$('fi').onchange=async e=>{const f=e.target.files[0];if(!f)return;stopAll();vd.src=URL.createObjectURL(f);vd.loop=true;try{await vd.play();src='file';init();msg('วิเคราะห์ไฟล์: '+f.name)}catch(x){msg('เล่นไฟล์ไม่ได้')}};
+$('bDemo').onclick=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();stopAll();src='demo';init();msg('โหมดเดโม (รถจำลอง)')};
+$('bStop').onclick=stopAll;$('bPause').onclick=()=>{paused=!paused;msg(paused?'พักอยู่':'ทำงาน')};
+$('bBg').onclick=()=>{bg=null;tracks=[];fr=0};
+$('bEdit').onclick=()=>{edit=!edit;$('stage').classList.toggle('edit',edit);$('bEdit').textContent=edit?'✅ เสร็จ':'📏 ปรับเส้น'};
+$('bFs').onclick=()=>{const s=$('stage');document.fullscreenElement?document.exitFullscreen():s.requestFullscreen&&s.requestFullscreen()};
+$('bTh').onclick=()=>{const r=document.documentElement;r.dataset.theme=(r.dataset.theme=='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches))?'light':'dark'};
+$('bSnap').onclick=snap;
+function snap(){const i=new Image();i.src=vc.toDataURL('image/jpeg',.85);$('gal').prepend(i);try{const a=document.createElement('a');a.href=i.src;a.download='snap.jpg';a.click()}catch(e){}}
+$('bCsv').onclick=()=>exp('csv');$('bJson').onclick=()=>exp('json');$('bClr').onclick=()=>{rec=[];lastN=-1};
+$('bRst').onclick=()=>{CFG.forEach(c=>S[c[1]]=c[6]);TG.forEach(t=>S[t[1]]=!!t[3]);build();save();init()};
+function exp(k){const rows=rec.map(r=>({time:new Date(r.t).toISOString(),id:r.id,class:CL[r.ci],color:r.col,speed_kmh:+r.v.toFixed(1),direction:r.dn?'down':'up',violation:r.viol}));
+ const txt=k=='csv'?['time,id,class,color,speed_kmh,direction,violation',...rows.map(r=>Object.values(r).join(','))].join('\n'):JSON.stringify(rows,null,1);
+ $('out').hidden=false;$('out').value=txt;$('out').select();try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt]));a.download='traffic.'+k;a.click()}catch(e){}}
+let drag=null;const mv=e=>{if(!drag)return;const r=vc.getBoundingClientRect();setS(drag,Math.round(Math.min(95,Math.max(5,(e.clientY-r.top)/r.height*100))))};
+vc.addEventListener('pointerdown',e=>{if(!edit)return;const r=vc.getBoundingClientRect(),y=(e.clientY-r.top)/r.height*100;drag=Math.abs(y-S.lineA)<Math.abs(y-S.lineB)?'lineA':'lineB';vc.setPointerCapture(e.pointerId);mv(e)});
+vc.addEventListener('pointermove',mv);vc.addEventListener('pointerup',()=>drag=null);
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase();
+ if(k==' '){e.preventDefault();$('bPause').click()}else if(k=='s')snap();else if(k=='r')$('bBg').click();else if(k=='b'){S.boxes=!S.boxes;$('c_boxes').checked=S.boxes}else if(k=='m'){S.mask=!S.mask;$('c_mask').checked=S.mask}else if(k=='f')$('bFs').click();else if(k=='c')startCam();else if(k=='d')$('bDemo').click()});
+
+/* ---------- detection ---------- */
+function detect(){const d=px.getImageData(0,0,W,H).data,n=W*H,L=fr<S.warm?.2:S.learn/100;
+ const x0=S.roiL/100*W|0,x1=S.roiR/100*W|0,y0=S.roiT/100*H|0,y1=S.roiB/100*H|0;
+ for(let i=0,j=0;i<n;i++,j+=4){const g=(d[j]*.299+d[j+1]*.587+d[j+2]*.114)*S.gain;gray[i]=g>255?255:g}
+ if(!bg)bg=Float32Array.from(gray);
+ mask.fill(0);let oc=0;
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=y*W+x,df=gray[i]-bg[i],a=Math.abs(df);let f=a>S.thr;if(f&&S.shadow&&df<0&&a<S.thr+S.shadow)f=false;bg[i]+=df*(f?L*.1:L);if(f){mask[i]=1;oc++}}
+ occ=oc/Math.max(1,(x1-x0)*(y1-y0));
+ const r=S.dil;
+ if(r){tmp.fill(0);for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(mask[y*W+x])for(let k=Math.max(0,x-r);k<=Math.min(W-1,x+r);k++)tmp[y*W+k]=1;
+  dl.fill(0);for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(tmp[y*W+x])for(let k=Math.max(0,y-r);k<=Math.min(H-1,y+r);k++)dl[k*W+x]=1}else dl.set(mask);
+ blobs=[];
+ for(let s=0;s<n;s++){if(dl[s]!==1)continue;let sp=0,mnx=W,mxx=0,mny=H,mxy=0,c=0;stk[sp++]=s;dl[s]=2;
+  while(sp){const i=stk[--sp],x=i%W,y=i/W|0;c++;if(x<mnx)mnx=x;if(x>mxx)mxx=x;if(y<mny)mny=y;if(y>mxy)mxy=y;
+   if(x>0&&dl[i-1]===1){dl[i-1]=2;stk[sp++]=i-1}if(x<W-1&&dl[i+1]===1){dl[i+1]=2;stk[sp++]=i+1}if(y>0&&dl[i-W]===1){dl[i-W]=2;stk[sp++]=i-W}if(y<H-1&&dl[i+W]===1){dl[i+W]=2;stk[sp++]=i+W}}
+  const pm=c/n*1000;if(pm<S.minA||pm>S.maxA||mxx-mnx<3||mxy-mny<3)continue;
+  blobs.push({x:mnx,y:mny,w:mxx-mnx+1,h:mxy-mny+1,cx:(mnx+mxx)/2,cy:(mny+mxy)/2})}}
+
+/* ---------- tracking & speed ---------- */
+const mpp=()=>S.dist/(Math.abs(S.lineB-S.lineA)/100*H||1);
+const newT=(b,t)=>({id:nid++,x:b.cx,y:b.cy,vx:0,vy:0,t,fr:1,miss:0,b,tr:[[b.cx,b.cy]],cr:{},ar:{},sp:null,fin:null,done:0,o:{x:b.cx,y:b.cy},h:[{x:b.cx,y:b.cy,t}],ss:[],w:b.w,best:null,ba:0,m:1.8});
+function upd(tr,b,t){const dt=(t-tr.t)/1000;if(dt<=0)return;const py=tr.y;
+ tr.vx=(b.cx-tr.x)*.5+tr.vx*.5;tr.vy=(b.cy-tr.y)*.5+tr.vy*.5;
+ tr.w=tr.w*.8+b.w*.2;tr.h.push({x:b.cx,y:b.cy,t});while(tr.h.length>2&&t-tr.h[1].t>=600)tr.h.shift();
+ let ips=null;const o=tr.h[0];
+ if(t-o.t>=200){const sc=S.auto?autoScale(tr):mpp();ips=(S.auto?Math.hypot(b.cx-o.x,b.cy-o.y):Math.abs(b.cy-o.y))*sc/((t-o.t)/1000)*3.6*S.cal}
+ if(ips!=null){tr.sp=tr.sp==null?ips:tr.sp+(ips-tr.sp)*S.ema;if(tr.fr>=S.minF){tr.ss.push(ips);if(tr.ss.length>90)tr.ss.shift()}}
+ if(S.auto){if(tr.fr==S.minF){const q=Math.min(5,tr.y/H*6|0);BW[q].push(tr.w);BA[q].push(b.w*b.h);if(BW[q].length>80){BW[q].shift();BA[q].shift()}}liveClass(tr,b)}
+ if(b.w*b.h>tr.ba*1.15&&tr.fr>=2)shot(tr,b);
+ ['A','B'].forEach(k=>{const ly=S['line'+k]/100*H;if(tr.cr[k]==null&&(py-ly)*(b.cy-ly)<=0&&py!==b.cy){tr.cr[k]=tr.t+(ly-py)/(b.cy-py)*(t-tr.t);tr.ar[k]=b.w*b.h/(W*H)*1000}});
+ tr.x=b.cx;tr.y=b.cy;tr.b=b;tr.t=t;tr.fr++;tr.miss=0;tr.tr.push([b.cx,b.cy]);while(tr.tr.length>S.trail+1)tr.tr.shift();
+ if(!S.auto&&!tr.done&&tr.cr.A!=null&&tr.cr.B!=null&&tr.fr>=S.minF)measure(tr)}
+function track(bl,t){const pr=[];
+ tracks.forEach((tr,ti)=>bl.forEach((b,bi)=>{const d=Math.hypot(b.cx-(tr.x+tr.vx),b.cy-(tr.y+tr.vy));if(d<S.mdist*W/320)pr.push([d,ti,bi])}));
+ pr.sort((a,b)=>a[0]-b[0]);const ut=new Set(),ub=new Set();
+ for(const[d,ti,bi]of pr){if(ut.has(ti)||ub.has(bi))continue;ut.add(ti);ub.add(bi);upd(tracks[ti],bl[bi],t)}
+ tracks.forEach((tr,i)=>{if(!ut.has(i)){tr.miss++;tr.x+=tr.vx;tr.y+=tr.vy}});
+ bl.forEach((b,i)=>{if(!ub.has(i))tracks.push(newT(b,t))});
+ tracks=tracks.filter(tr=>{if(tr.miss<=S.lost)return true;endTrack(tr);return false})}
+function endTrack(tr){if(!S.auto||tr.done||tr.fr<S.minF+3||tr.ss.length<3)return;if(Math.hypot(tr.x-tr.o.x,tr.y-tr.o.y)<.1*H)return;finalize(tr,pct(tr.ss,.5),(tr.y>tr.o.y)!==!!S.invdir,tr.cl==null?1:tr.cl)}
+const classify=a=>a<S.c1?0:a<S.c2?1:a<S.c3?2:a<S.c4?3:4;
+function crop(b){const k=DW/W,p=4,x=Math.max(0,(b.x-p)*k),y=Math.max(0,(b.y-p)*k);return[x,y,Math.max(2,Math.min(DW-x,(b.w+2*p)*k)),Math.max(2,Math.min(DH-y,(b.h+2*p)*k))]}
+function colorName(r,g,b){r/=255;g/=255;b/=255;const mx_=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx_-mn,v=mx_,s=mx_?d/mx_:0;let h=0;
+ if(d){h=mx_==r?((g-b)/d)%6:mx_==g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}
+ if(v<.2)return'ดำ';if(s<.18)return v>.8?'ขาว':v>.5?'เทา/เงิน':'เทาเข้ม';
+ if(h<15||h>=345)return v<.45?'น้ำตาล':'แดง';if(h<40)return v<.55?'น้ำตาล':'ส้ม';if(h<70)return'เหลือง';if(h<165)return'เขียว';if(h<200)return'ฟ้า';if(h<260)return'น้ำเงิน';if(h<300)return'ม่วง';return'ชมพู'}
+function measure(tr){tr.done=1;const dt=Math.abs(tr.cr.B-tr.cr.A)/1000;if(dt<.03)return;const sv=S.dist/dt*3.6*S.cal;if(sv>S.maxsp||sv<1)return;
+ const dn=((tr.cr.B>tr.cr.A)===(S.lineB>S.lineA))!==!!S.invdir;finalize(tr,sv,dn,classify((tr.ar.A+tr.ar.B)/2))}
+const BW=[[],[],[],[],[],[]],BA=[[],[],[],[],[],[]];
+function autoScale(tr){const q=Math.min(5,tr.y/H*6|0),a=BW[q];let m=1.8;if(a.length>=6){const r=tr.w/pct(a,.5);m=r<.55?.8:r>1.45?2.5:1.8}tr.m=m;return m/Math.max(4,tr.w)}
+function liveClass(tr,b){const q=Math.min(5,tr.y/H*6|0),a=BA[q];if(a.length>=6){const r=b.w*b.h/pct(a,.5);tr.cl=r<.35?0:r<1.7?1:r<2.6?2:r<4.5?3:4}else tr.cl=classify(b.w*b.h/(W*H)*1000)}
+function shot(tr,b){const demo=src=='demo',el=demo?vc:vd,sw=demo?DW:vd.videoWidth,sh=demo?DH:vd.videoHeight;if(!sw)return;const p=.06;
+ let x=Math.max(0,(b.x-b.w*p)/W*sw),y=Math.max(0,(b.y-b.h*p)/H*sh),w=b.w*(1+2*p)/W*sw,h=b.h*(1+2*p)/H*sh;w=Math.min(sw-x,w);h=Math.min(sh-y,h);if(w<8||h<8)return;
+ if(!demo){if(S.mirror)x=sw-x-w;if(S.flip)y=sh-y-h}
+ const k=Math.min(1,480/w),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d',{willReadFrequently:true}).drawImage(el,x,y,w,h,0,0,c.width,c.height);tr.best=c;tr.ba=b.w*b.h}
+function findPlate(c){const w=c.width,h=c.height;if(w<40||h<30)return'';const d=c.getContext('2d').getImageData(0,0,w,h).data,g=new Float32Array(w*h);
+ for(let i=0,j=0;i<w*h;i++,j+=4)g[i]=d[j]*.299+d[j+1]*.587+d[j+2]*.114;
+ const w1=w+1,I=new Float64Array(w1*(h+1)),E=new Float64Array(w1*(h+1));
+ for(let y=0;y<h;y++){let rs=0,re=0;for(let x=0;x<w;x++){const i=y*w+x;rs+=g[i];re+=x<w-1?Math.abs(g[i+1]-g[i]):0;I[(y+1)*w1+x+1]=I[y*w1+x+1]+rs;E[(y+1)*w1+x+1]=E[y*w1+x+1]+re}}
+ const sum=(A,x,y,ww,hh)=>A[(y+hh)*w1+x+ww]-A[y*w1+x+ww]-A[(y+hh)*w1+x]+A[y*w1+x];let best=0,bb=null;
+ for(const f of[.26,.36,.48])for(const asp of[2.4,1.6]){const ww=Math.round(w*f),hh=Math.round(ww/asp);if(hh<6||hh>h*.35)continue;const sx=Math.max(2,ww>>3),sy=Math.max(2,hh>>3);
+  for(let y=Math.round(h*.4);y+hh<=h;y+=sy)for(let x=0;x+ww<=w;x+=sx){const a=ww*hh,br=sum(I,x,y,ww,hh)/a,ed=sum(E,x,y,ww,hh)/a,sc=ed*(br>110?1:br/110)*(br>235?.5:1);if(sc>best){best=sc;bb=[x,y,ww,hh]}}}
+ if(!bb||best<6)return'';const[x,y,ww,hh]=bb,p=document.createElement('canvas'),k=Math.max(1,Math.min(3,200/ww));p.width=Math.round(ww*k);p.height=Math.round(hh*k);p.getContext('2d').drawImage(c,x,y,ww,hh,0,0,p.width,p.height);return p.toDataURL('image/jpeg',.85)}
+function finalize(tr,sv,dn,ci){tr.done=1;if(sv>S.maxsp||sv<1)return;const viol=sv>S.limit*(1+S.tol/100);let img='',plate='',col='—';const c=tr.best;
+ if(c){const d=c.getContext('2d').getImageData(c.width*.25|0,c.height*.25|0,Math.max(1,c.width*.5|0),Math.max(1,c.height*.5|0)).data;let R=0,G=0,B=0;const n=d.length/4;for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2]}col=colorName(R/n,G/n,B/n);
+  if(S.thumbs&&(!S.onlyViol||viol)){img=c.toDataURL('image/jpeg',.8);plate=findPlate(c)}}
+ tr.fin=sv;tr.cl=ci;tr.col=col;tr.dn=dn;tr.viol=viol;const r={id:tr.id,t:Date.now(),ci,col,v:sv,dn,viol,img,plate};rec.push(r);const n2=rec.length;if(n2>200){rec[n2-201].img='';rec[n2-201].plate=''}if(n2>5000)rec.shift();if(viol)alarm(r)}
+function big(e){const i=new Image();i.src=e.src;$('gal').prepend(i);i.scrollIntoView()}
+function alarm(r){if(S.flash)flash=Date.now()+700;
+ if(S.beep&&S.vol>0&&ac)try{if(ac.state=='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=S.vol*.3;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.18)}catch(e){}
+ if(S.speak&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(CL[r.ci]+' ความเร็ว '+Math.round(r.v)+' กิโลเมตรต่อชั่วโมง เกินกำหนด');u.lang='th-TH';speechSynthesis.speak(u)}}
+
+/* ---------- demo traffic ---------- */
+const DT=[[14,30],[40,72],[46,92],[58,150],[58,210]],DC=['#f2f2f2','#e53935','#0a0a0a','#2f7bff','#b8bcc2','#f5c400','#2ecc71','#ff8a00'];
+function drawDemo(t){const x=vx,l=drawDemo.l||t,dt=Math.min(.1,(t-l)/1000);drawDemo.l=t;
+ x.fillStyle='#4a6b3a';x.fillRect(0,0,DW,DH);const rx=DW*.18,rw=DW*.64;x.fillStyle='#3a3d42';x.fillRect(rx,0,rw,DH);
+ x.fillStyle='#fff';x.fillRect(rx,0,4,DH);x.fillRect(rx+rw-4,0,4,DH);x.fillStyle='#ffd400';x.fillRect(DW/2-4,0,3,DH);x.fillRect(DW/2+1,0,3,DH);
+ x.fillStyle='rgba(255,255,255,.7)';[1,3].forEach(q=>{for(let y=0;y<DH;y+=40)x.fillRect(rx+rw*q/4-1,y,2,20)});
+ const mpD=S.auto?.045:S.dist/(Math.abs(S.lineB-S.lineA)/100*DH);
+ if(t-lastSpawn>700+Math.random()*900){lastSpawn=t;const ln=Math.random()*4|0,r=Math.random(),ty=r<.15?0:r<.65?1:r<.82?2:r<.9?3:4,[w,h]=DT[ty],dir=ln<2?1:-1,y=dir>0?-h:DH+h;
+  if(!dv.some(o=>o.ln==ln&&Math.abs(o.y-y)<o.h+h+60)){const kmh=35+Math.random()*65;dv.push({ln,w,h,ty,y,dir,vy:dir*kmh/3.6/mpD,c:DC[Math.random()*DC.length|0],cx:rx+rw*(ln+.5)/4,pl:'กข '+(1000+Math.random()*8999|0)})}}
+ dv.forEach(o=>o.y+=o.vy*dt);dv=dv.filter(o=>o.y>-300&&o.y<DH+300);
+ dv.forEach(o=>{const X=o.cx-o.w/2,Y=o.y-o.h/2;x.fillStyle='rgba(0,0,0,.25)';x.fillRect(X+4,Y+4,o.w,o.h);x.fillStyle=o.c;x.fillRect(X,Y,o.w,o.h);
+  x.fillStyle='rgba(20,30,40,.75)';if(o.ty==0){x.beginPath();x.arc(o.cx,o.y,o.w*.4,0,7);x.fill()}else{x.fillRect(X+o.w*.12,Y+o.h*(o.dir>0?.55:.15),o.w*.76,o.h*(o.ty>2?.14:.22))}
+  if(o.ty>0){const pw=o.w*.5,ph=pw/2.4,qx=o.cx-pw/2,qy=Y+o.h-ph-3;x.fillStyle='#fafafa';x.fillRect(qx,qy,pw,ph);x.fillStyle='#111';x.textBaseline='top';x.font=Math.max(5,ph*.8)+'px sans-serif';x.fillText(o.pl,qx+1,qy+1)}})}
+
+/* ---------- overlay ---------- */
+function overlay(){const k=DW/W,fs=Math.max(11,DW/50);vx.lineWidth=2;vx.font='600 '+fs+'px system-ui,sans-serif';vx.textBaseline='top';
+ if(S.mask){const im=mx.createImageData(W,H);for(let i=0;i<W*H;i++)if(mask[i]){im.data[4*i]=255;im.data[4*i+1]=40;im.data[4*i+3]=170}mx.putImageData(im,0,0);vx.drawImage(mc,0,0,DW,DH)}
+ if(S.grid){vx.strokeStyle='rgba(255,255,255,.25)';vx.lineWidth=1;vx.beginPath();for(let i=1;i<10;i++){vx.moveTo(i*DW/10,0);vx.lineTo(i*DW/10,DH);vx.moveTo(0,i*DH/10);vx.lineTo(DW,i*DH/10)}vx.stroke();vx.lineWidth=2}
+ if(S.roi){vx.strokeStyle='#ffd400';vx.setLineDash([8,6]);vx.strokeRect(S.roiL/100*DW,S.roiT/100*DH,(S.roiR-S.roiL)/100*DW,(S.roiB-S.roiT)/100*DH);vx.setLineDash([])}
+ if(S.lines||edit)[['A','#00e0ff'],['B','#ff40d0']].forEach(([n,c])=>{const y=S['line'+n]/100*DH;vx.strokeStyle=c;vx.lineWidth=edit?4:2;vx.beginPath();vx.moveTo(0,y);vx.lineTo(DW,y);vx.stroke();vx.fillStyle=c;vx.fillText('เส้น '+n,6,y+3)});
+ vx.lineWidth=2;
+ tracks.forEach(tr=>{if(tr.fr<S.minF||tr.miss>1)return;const b=tr.b,ls=tr.fin!=null?tr.fin:tr.sp,c=ls==null||tr.fr<S.minF+2?'#ffd400':ls>S.limit*(1+S.tol/100)?'#ff3b30':'#34c759';
+  if(S.trails&&tr.tr.length>1){vx.strokeStyle=c;vx.beginPath();tr.tr.forEach((p,i)=>i?vx.lineTo(p[0]*k,p[1]*k):vx.moveTo(p[0]*k,p[1]*k));vx.stroke()}
+  if(S.boxes){vx.strokeStyle=c;vx.strokeRect(b.x*k,b.y*k,b.w*k,b.h*k)}
+  const p=[];if(S.ids)p.push('#'+tr.id);if(S.cls&&tr.cl!=null)p.push(CL[tr.cl]);if(S.col&&tr.col)p.push(tr.col);if(S.dir&&tr.dn!=null)p.push(tr.dn?'↓':'↑');
+  if(S.spd){const s=tr.fin!=null?tr.fin:tr.sp;if(s!=null)p.push(fmt(s))}
+  if(p.length){const tx=p.join(' '),w=vx.measureText(tx).width+8,ty=Math.max(0,b.y*k-fs-6);vx.fillStyle=c;vx.fillRect(b.x*k,ty,w,fs+6);vx.fillStyle='#000';vx.fillText(tx,b.x*k+4,ty+3)}});
+ if(S.hud){const tx=new Date().toLocaleTimeString('th-TH')+'  '+fps.toFixed(0)+' FPS  นับ '+rec.length+'  ครอบครอง '+(occ*100).toFixed(0)+'%';vx.fillStyle='rgba(0,0,0,.55)';vx.fillRect(0,0,vx.measureText(tx).width+14,fs+8);vx.fillStyle='#fff';vx.fillText(tx,7,4)}
+ if(flash>Date.now()){vx.strokeStyle='#ff3b30';vx.lineWidth=10;vx.strokeRect(0,0,DW,DH)}}
+
+function step(t){vx.save();
+ if(src=='demo')drawDemo(t);else{if(S.mirror){vx.translate(DW,0);vx.scale(-1,1)}if(S.flip){vx.translate(0,DH);vx.scale(1,-1)}vx.drawImage(vd,0,0,DW,DH)}
+ vx.restore();px.filter=S.blur?'blur('+S.blur+'px)':'none';px.drawImage(vc,0,0,W,H);
+ detect();track(blobs,t);overlay()}
+function loop(ts){requestAnimationFrame(loop);if(!src||paused)return;if(ts-lastF<1000/S.fps-2)return;
+ if(src!='demo'&&(vd.readyState<2||!vd.videoWidth))return;
+ const t=src=='file'?vd.currentTime*1000:performance.now();if(src=='file'&&t===lastVT)return;lastVT=t;
+ if(t<lastT-100)tracks=[];fps+=(1000/Math.max(1,ts-lastF)-fps)*.1;lastF=ts;lastT=t;
+ try{step(t);fr++}catch(e){msg('ผิดพลาด: '+e.message)}}
+requestAnimationFrame(loop);
+
+/* ---------- stats UI ---------- */
+const pct=(a,p)=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*s.length))]};
+function bars(id,d,lab,col){const c=$(id),x=c.getContext('2d'),w=c.width,h=c.height,m=Math.max(1,...d),bw=w/d.length;x.clearRect(0,0,w,h);x.fillStyle=col;d.forEach((v,i)=>{const bh=v/m*(h-30);x.fillRect(i*bw+1,h-16-bh,bw-2,bh)});x.fillStyle=getComputedStyle(document.body).color;x.font='11px sans-serif';x.fillText(lab[0],4,12);lab[1].forEach(([i,t])=>x.fillText(t,i*bw,h-3))}
+function ui(){const n=rec.length,sp=rec.map(r=>r.v),now=Date.now(),last=rec.filter(r=>now-r.t<6e4),avg=n?sp.reduce((a,b)=>a+b,0)/n:0,sd=n?Math.sqrt(sp.reduce((a,b)=>a+(b-avg)**2,0)/n):0,vi=rec.filter(r=>r.viol).length,la=last.length?last.reduce((a,r)=>a+r.v,0)/last.length:0;
+ const hw=n>1?(rec[n-1].t-rec[0].t)/1000/(n-1):0,lv=!last.length?'—':la<20?'ติดขัดหนัก':la<40?'หนาแน่น':la<S.limit*1.2?'คล่องตัว':'โล่ง',dn=rec.filter(r=>r.dn).length,act=tracks.filter(t=>t.miss<2&&t.fr>=S.minF).length;
+ const K=[['รถทั้งหมด',n],['เฉลี่ย',n?fmt(avg):'—'],['สูงสุด',n?fmt(Math.max(...sp)):'—'],['ต่ำสุด',n?fmt(Math.min(...sp)):'—'],['มัธยฐาน',n?fmt(pct(sp,.5)):'—'],['P85',n?fmt(pct(sp,.85)):'—'],['SD',n?sd.toFixed(1):'—'],['ฝ่าฝืน',vi],['% ฝ่าฝืน',n?(vi/n*100).toFixed(0)+'%':'—'],['คัน/นาที',last.length],['Headway',n>1?hw.toFixed(1)+' วิ':'—'],['ในกรอบ',act],['ครอบครอง',(occ*100).toFixed(0)+'%'],['จราจร',lv],['ขาลง ↓',dn],['ขาขึ้น ↑',n-dn],...CL.map((c,i)=>[c,rec.filter(r=>r.ci===i).length])];
+ $('kpi').innerHTML=K.map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+ const hb=new Array(15).fill(0);sp.forEach(s=>hb[Math.min(14,Math.floor(s/10))]++);bars('hist',hb,['ฮิสโตแกรมความเร็ว (ช่วงละ 10 กม./ชม.)',[[0,'0'],[3,'30'],[6,'60'],[9,'90'],[12,'120']]],'#0a7cff');
+ const tb=new Array(30).fill(0);rec.forEach(r=>{const i=29-Math.floor((now-r.t)/1e4);if(i>=0)tb[i]++});bars('tl',tb,['ปริมาณรถต่อ 10 วินาที (5 นาทีล่าสุด)',[[0,'-5น.'],[15,'-2.5น.'],[28,'ตอนนี้']]],'#34c759');
+ if(n!==lastN){lastN=n;$('tb').innerHTML='<tr><th></th><th>เวลา</th><th>ID</th><th>ชนิด</th><th>สี</th><th>ความเร็ว</th><th>ทิศ</th><th>สถานะ</th></tr>'+rec.slice(-S.maxlog).reverse().map(r=>`<tr><td>${r.img?`<img src="${r.img}" onclick="big(this)">`:''}${r.plate?`<img src="${r.plate}" onclick="big(this)">`:''}</td><td>${new Date(r.t).toLocaleTimeString('th-TH')}</td><td>${r.id}</td><td>${CL[r.ci]}</td><td>${r.col}</td><td>${fmt(r.v)}</td><td>${r.dn?'ลง ↓':'ขึ้น ↑'}</td><td class="${r.viol?'bad':'ok'}">${r.viol?'เกินกำหนด':'ปกติ'}</td></tr>`).join('')}}
+setInterval(ui,500);ui();
+</script></body></html>
